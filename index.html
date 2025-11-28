@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Prioritización (Gordon) + NANDA / NIC / NOC - Demo</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial;margin:18px;background:#f7f9fc}
+    .app{max-width:900px;margin:0 auto;background:#fff;padding:18px;border-radius:10px;box-shadow:0 6px 18px rgba(40,40,40,0.06)}
+    h1{font-size:20px;margin:0 0 8px}
+    label{display:block;margin-top:10px}
+    input,select,textarea{width:100%;padding:8px;border-radius:6px;border:1px solid #d6dbe8}
+    .row{display:flex;gap:8px}
+    .col{flex:1}
+    button{margin-top:8px;padding:8px 12px;border-radius:8px;border:0;background:#2563eb;color:#fff}
+    .list{margin-top:12px}
+    .card{background:#fafbff;padding:10px;border-radius:8px;margin-bottom:8px}
+    small{color:#666}
+    .tag{display:inline-block;padding:4px 8px;border-radius:999px;background:#eef2ff;margin-right:6px;font-size:12px}
+    pre{background:#111;color:#fff;padding:10px;border-radius:8px;overflow:auto}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Prioritización (Marjory Gordon) + NANDA / NIC / NOC — Demo</h1>
+    <p>Pequeña herramienta que permite: 1) seleccionar problemas según los patrones funcionales de Gordon, 2) priorizarlos por gravedad y ABC, y 3) ver sugerencias de NANDA, NIC y NOC (muestra limitada).</p>
+
+    <div>
+      <label>Patrón funcional (Gordon)</label>
+      <select id="patternSelect"></select>
+
+      <label>Problema / Problema de enfermería (texto libre)</label>
+      <input id="problemText" placeholder="Ej: Dificultad respiratoria, estreñimiento..." />
+
+      <div class="row">
+        <div class="col">
+          <label>Gravedad (1-5)</label>
+          <input id="severity" type="number" min="1" max="5" value="3" />
+        </div>
+        <div class="col">
+          <label>ABC (marcar si aplica)</label>
+          <select id="abc"><option value="none">Ninguno</option><option value="A">A (Vía aérea)</option><option value="B">B (Respiración)</option><option value="C">C (Circulación)</option></select>
+        </div>
+      </div>
+
+      <button id="addProblem">Añadir problema</button>
+    </div>
+
+    <div class="list">
+      <h3>Problemas añadidos</h3>
+      <div id="problemsContainer"></div>
+      <button id="exportBtn">Exportar JSON</button>
+    </div>
+
+    <h3>Base de datos (muestra)</h3>
+    <div class="card">
+      <small>Esta demo incluye un conjunto de ejemplos mapeados manualmente entre patrones de Gordon → diagnósticos NANDA → intervenciones NIC sugeridas → resultados NOC sugeridos.</small>
+      <pre id="sampleDataPreview"></pre>
+    </div>
+
+    <h4>Cómo usar</h4>
+    <ol>
+      <li>Selecciona patrón, escribe el problema, ajusta gravedad y ABC, y pulsa "Añadir problema".</li>
+      <li>La herramienta ordena automáticamente por ABC → gravedad → orden agregado.</li>
+      <li>Haz clic en cada problema para ver NANDA / NIC / NOC sugeridos y modificar si lo deseas.</li>
+      <li>Puedes exportar el JSON para integrarlo en un sistema o imprimirlo.</li>
+    </ol>
+
+    <p><small>Nota: este demo NO reemplaza libros oficiales. Para listas completas de NANDA/NIC/NOC consulte las fuentes oficiales (NANDA-I, NIC/NOC publishers).</small></p>
+  </div>
+
+  <script>
+    // --- Datos base (muestra limitada para demo). Expandir según necesidad ---
+    const gordonsPatterns = [
+      'Health perception/Health management',
+      'Nutritional/Metabolic',
+      'Elimination',
+      'Activity/Exercise',
+      'Cognitive/Perceptual',
+      'Sleep/Rest',
+      'Self-perception/Self-concept',
+      'Roles/Relationships',
+      'Sexuality/Reproductive',
+      'Coping/Stress tolerance',
+      'Values/Beliefs'
+    ];
+
+    // Ejemplos mapeados: cada entrada incluye un diagnóstico NANDA (etiqueta), intervenciones NIC sugeridas y resultados NOC sugeridos.
+    const sampleDB = [
+      {
+        pattern: 'Activity/Exercise',
+        problemKeywords: ['fatiga','tired','cansancio'],
+        nanda: 'Intolerance to activity (Activity intolerance)',
+        nic: ['Energy Management','Exercise Promotion'],
+        noc: ['Activity Tolerance','Energy Level']
+      },
+      {
+        pattern: 'Elimination',
+        problemKeywords: ['incontinencia','orina','diarrea','estreñimiento','constipation','urinary'],
+        nanda: 'Constipation',
+        nic: ['Bowel Management','Defecation Assistance'],
+        noc: ['Bowel Elimination','Comfort Level']
+      },
+      {
+        pattern: 'Nutritional/Metabolic',
+        problemKeywords: ['desnutricion','nutrici','weight loss','peso'],
+        nanda: 'Imbalanced Nutrition: Less than Body Requirements',
+        nic: ['Nutritional Counseling','Dietary Management'],
+        noc: ['Nutritional Status','Weight']
+      },
+      {
+        pattern: 'Cognitive/Perceptual',
+        problemKeywords: ['confusion','delirium','orientacion','dementia'],
+        nanda: 'Acute Confusion',
+        nic: ['Cognitive Stimulation','Orientation'],
+        noc: ['Cognition','Level of Consciousness']
+      },
+      {
+        pattern: 'Health perception/Health management',
+        problemKeywords: ['noncompliance','adherenc','seguimiento','no sigue'],
+        nanda: 'Noncompliance (ineffective health maintenance)',
+        nic: ['Health Teaching','Medication Management'],
+        noc: ['Knowledge: Treatment Regimen','Compliance Behavior']
+      },
+      {
+        pattern: 'Coping/Stress tolerance',
+        problemKeywords: ['ansiedad','ansious','stress','estres'],
+        nanda: 'Anxiety',
+        nic: ['Anxiety Reduction','Emotional Support'],
+        noc: ['Anxiety Level','Coping']
+      },
+      {
+        pattern: 'Activity/Exercise',
+        problemKeywords: ['dyspnea','respiratory','difficulty breathing','respiracion','dificultad respiratoria'],
+        nanda: 'Ineffective Airway Clearance',
+        nic: ['Airway Management','Respiratory Monitoring'],
+        noc: ['Respiratory Status','Airway Patency']
+      }
+    ];
+
+    // --- Estado ---
+    const problems = [];
+
+    // --- UI init ---
+    const patternSelect = document.getElementById('patternSelect');
+    gordonsPatterns.forEach(p => {const opt = document.createElement('option');opt.value=p;opt.textContent=p;patternSelect.appendChild(opt)});
+
+    document.getElementById('sampleDataPreview').textContent = JSON.stringify(sampleDB, null, 2);
+
+    function normalize(s){return (s||'').toString().toLowerCase();}
+
+    function suggestFromDB(pattern, text){
+      const t = normalize(text);
+      // look for best match by pattern and keywords
+      for(const entry of sampleDB){
+        if(entry.pattern === pattern){
+          for(const kw of entry.problemKeywords){
+            if(t.includes(kw)) return entry;
+          }
+        }
+      }
+      // fallback: try any keyword match regardless pattern
+      for(const entry of sampleDB){
+        for(const kw of entry.problemKeywords){
+          if(t.includes(kw)) return entry;
+        }
+      }
+      return null;
+    }
+
+    function renderProblems(){
+      const cont = document.getElementById('problemsContainer');cont.innerHTML='';
+      // Sort by ABC (A,B,C first), then severity desc, then index
+      const sorted = problems.slice().sort((a,b)=>{
+        const abcOrder = v=> v==='A'?3:(v==='B'?2:(v==='C'?1:0));
+        const da = abcOrder(a.abc), db = abcOrder(b.abc);
+        if(da!==db) return db-da;
+        if(b.severity!==a.severity) return b.severity - a.severity;
+        return a.added - b.added;
+      });
+      sorted.forEach(p=>{
+        const card = document.createElement('div');card.className='card';
+        card.innerHTML = `<strong>${p.text}</strong> <div><span class="tag">${p.pattern}</span> <small>Gravedad: ${p.severity} ${p.abc!=='none'?('- ABC:'+p.abc):''}</small></div>`;
+        const showBtn = document.createElement('button');showBtn.textContent='Ver sugerencias NANDA/NIC/NOC';showBtn.style.marginTop='8px';showBtn.onclick=()=>{
+          const suggestion = p.suggestion || {};
+          alert('NANDA: '+(suggestion.nanda||'No sugerido')+'\nNIC (sugerido): '+(suggestion.nic?suggestion.nic.join(', '):'N/A')+'\nNOC (sugerido): '+(suggestion.noc?suggestion.noc.join(', '):'N/A'));
+        }
+        card.appendChild(showBtn);
+        const removeBtn = document.createElement('button');removeBtn.textContent='Eliminar';removeBtn.style.marginLeft='8px';removeBtn.onclick=()=>{ const idx=problems.findIndex(x=>x.id===p.id); if(idx>=0){problems.splice(idx,1); renderProblems();}};
+        card.appendChild(removeBtn);
+        cont.appendChild(card);
+      })
+    }
+
+    document.getElementById('addProblem').onclick = ()=>{
+      const pattern = document.getElementById('patternSelect').value;
+      const text = document.getElementById('problemText').value.trim();
+      if(!text){alert('Escribe un problema.');return}
+      const severity = parseInt(document.getElementById('severity').value||3);
+      const abc = document.getElementById('abc').value;
+      const suggestion = suggestFromDB(pattern, text);
+      const item = {id:Date.now()+Math.random(), pattern, text, severity, abc, suggestion, added:problems.length};
+      problems.push(item);
+      renderProblems();
+      document.getElementById('problemText').value='';
+    }
+
+    document.getElementById('exportBtn').onclick = ()=>{
+      const data = {generatedAt: new Date().toISOString(), problems};
+      const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='prioritizacion_gordon.json'; a.click(); URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
